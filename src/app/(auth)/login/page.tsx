@@ -125,13 +125,6 @@ export default function LoginPage() {
           </Button>
         </form>
       </Form>
-
-      <div className="pt-2 border-t border-border text-center text-xs text-muted-foreground">
-        Need an account?{" "}
-        <Link href="/register" className="font-medium text-primary hover:underline underline-offset-4">
-          Create one
-        </Link>
-      </div>
     </div>
   );
 }

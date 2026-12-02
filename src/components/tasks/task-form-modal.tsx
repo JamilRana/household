@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import {
   Calendar,
   Clock,
@@ -63,6 +63,12 @@ export function TaskFormModal({
   const setOpen = onOpenChange || setInternalOpen;
 
   const fallbackListId = defaultListId || lists[0]?.id || "";
+
+  const listMap = useMemo(() => {
+    return Object.fromEntries(
+      lists.map((l) => [l.id, `${l.name} ${l.groupId ? "(Group)" : "(Personal)"}`])
+    );
+  }, [lists]);
 
   // Form state
   const [formData, setFormData] = useState({
@@ -215,16 +221,24 @@ export function TaskFormModal({
                   List
                 </Label>
                 <Select
+                  items={listMap}
                   value={formData.listId}
                   onValueChange={(val) => updateField("listId", val)}
                   disabled={loading}
                 >
                   <SelectTrigger className="h-9 rounded-md text-sm">
-                    <SelectValue placeholder="Select target list" />
+                    <SelectValue placeholder="Select target list">
+                      {(val) => listMap[val] || val}
+                    </SelectValue>
                   </SelectTrigger>
                   <SelectContent className="rounded-lg">
                     {lists.map((list) => (
-                      <SelectItem key={list.id} value={list.id} className="text-xs py-2">
+                      <SelectItem
+                        key={list.id}
+                        value={list.id}
+                        label={`${list.name} ${list.groupId ? "(Group)" : "(Personal)"}`}
+                        className="text-xs py-2"
+                      >
                         {list.name} {list.groupId ? "(Group)" : "(Personal)"}
                       </SelectItem>
                     ))}
@@ -274,12 +288,15 @@ export function TaskFormModal({
                   Priority
                 </Label>
                 <Select
+                  items={{ LOW: "Low", MEDIUM: "Medium", HIGH: "High", URGENT: "Urgent" }}
                   value={formData.priority}
                   onValueChange={(v) => updateField("priority", v as Priority)}
                   disabled={loading}
                 >
                   <SelectTrigger className="h-9 rounded-md text-xs">
-                    <SelectValue />
+                    <SelectValue placeholder="Priority">
+                      {(v) => (v ? v.charAt(0) + v.slice(1).toLowerCase() : "")}
+                    </SelectValue>
                   </SelectTrigger>
                   <SelectContent className="rounded-lg">
                     <SelectItem value="LOW" className="text-xs">

@@ -80,6 +80,9 @@ model User {
   ownedGroups      Group[]           @relation("GroupOwner")
   memberships      GroupMember[]
   groupInvites     GroupInvitation[]
+  debts            Debt[]
+  debtPayments     DebtPayment[]
+  bills            Bill[]
 
   @@map("users")
 }
@@ -246,7 +249,7 @@ model GroceryItem {
   listId      String      @map("list_id")
   name        String
   quantity    Decimal     @default(1)
-  unit        String      @default("piece")
+  unit        String      @default("pcs")
   category    String      @default("Uncategorized")
   notes       String?     @db.Text
   estimatedPrice Decimal? @map("estimated_price")
@@ -270,6 +273,8 @@ model GroceryItem {
   @@map("grocery_items")
 }
 
+// DEPRECATED: the pantry module was removed from the app. These tables are kept only so no data is
+// dropped automatically. Remove the three pantry models and the relations to them when you are ready.
 model PantryCategory {
   id        String   @id @default(cuid())
   name      String
@@ -323,7 +328,8 @@ model Transaction {
   groupId     String?         @map("group_id")
   type        TransactionType
   amount      Decimal         @db.Decimal(15, 2)
-  currency    String          @default("USD")
+  // Always "BDT": the app uses a single currency. Kept as a column so old rows and exports stay valid.
+  currency    String          @default("BDT")
   categoryId  String          @map("category_id")
   date        DateTime        @db.Date
   time        DateTime?       @db.Time
@@ -336,6 +342,8 @@ model Transaction {
   encryptedAmount String      @map("encrypted_amount") // AES-256-GCM
   recurringRuleId String?     @map("recurring_rule_id")
   occurrenceDate  DateTime?   @map("occurrence_date") @db.Date
+  // Set when this expense was created by buying a grocery item, so un-buying removes exactly this row
+  groceryItemId   String?     @map("grocery_item_id")
   createdAt   DateTime        @default(now()) @map("created_at")
   updatedAt   DateTime        @updatedAt @map("updated_at")
   deletedAt   DateTime?       @map("deleted_at")
@@ -346,6 +354,7 @@ model Transaction {
   recurringRule RecurringRule? @relation(fields: [recurringRuleId], references: [id], onDelete: SetNull)
 
   @@unique([recurringRuleId, occurrenceDate])
+  @@index([groceryItemId])
   @@index([userId, date])
   @@index([groupId, date])
   @@index([userId, categoryId])
@@ -360,7 +369,7 @@ model RecurringRule {
   groupId           String?         @map("group_id")
   type              TransactionType
   amount            Decimal         @db.Decimal(15, 2)
-  currency          String          @default("USD")
+  currency          String          @default("BDT")
   categoryId        String          @map("category_id")
   description       String?         @db.Text
   paymentMethod     PaymentMethod   @default(CASH) @map("payment_method")
@@ -393,15 +402,19 @@ model Category {
   parentId  String? @map("parent_id")
   isSystem  Boolean @default(false) @map("is_system")
   isArchived Boolean @default(false) @map("is_archived")
+  // A personal copy that customises (or hides, when archived) the shared default category with this id
+  replacesId String? @map("replaces_id")
 
   parent         Category?       @relation("CategoryHierarchy", fields: [parentId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   children       Category[]      @relation("CategoryHierarchy")
   transactions   Transaction[]
   budgets        Budget[]
   recurringRules RecurringRule[]
+  bills          Bill[]
 
   @@unique([userId, name])
   @@index([parentId])
+  @@index([userId, replacesId])
   @@map("categories")
 }
 
@@ -573,6 +586,8 @@ model Group {
   budgets        Budget[]
   pantryItems    PantryItem[]
   recurringRules RecurringRule[]
+  debts          Debt[]
+  bills          Bill[]
 
   @@index([ownerId])
   @@map("groups")
@@ -624,4 +639,91 @@ enum InvitationStatus {
   ACCEPTED
   DECLINED
   EXPIRED
+}
+
+enum DebtType {
+  LENT     // Money given to someone (They owe me / Receivable)
+  BORROWED // Money taken from someone (I owe them / Payable)
+}
+
+enum DebtStatus {
+  PENDING
+  PARTIALLY_PAID
+  SETTLED
+}
+
+model Debt {
+  id          String      @id @default(cuid())
+  userId      String      @map("user_id")
+  groupId     String?     @map("group_id")
+  type        DebtType
+  personName  String      @map("person_name")
+  amount      Decimal     @db.Decimal(15, 2)
+  currency    String      @default("BDT")
+  dueDate     DateTime?   @map("due_date") @db.Date
+  description String?     @db.Text
+  status      DebtStatus  @default(PENDING)
+  createdAt   DateTime    @default(now()) @map("created_at")
+  updatedAt   DateTime    @updatedAt @map("updated_at")
+
+  user        User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  group       Group?        @relation(fields: [groupId], references: [id])
+  payments    DebtPayment[]
+
+  @@index([userId, status])
+  @@index([groupId, status])
+  @@map("debts")
+}
+
+model DebtPayment {
+  id        String   @id @default(cuid())
+  debtId    String   @map("debt_id")
+  userId    String   @map("user_id")
+  amount    Decimal  @db.Decimal(15, 2)
+  date      DateTime @default(now()) @db.Date
+  notes     String?  @db.Text
+  createdAt DateTime @default(now()) @map("created_at")
+
+  debt      Debt     @relation(fields: [debtId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([debtId])
+  @@map("debt_payments")
+}
+
+// ============================================
+// DUE & BILL MANAGEMENT
+// ============================================
+
+enum BillStatus {
+  UNPAID
+  PAID
+}
+
+model Bill {
+  id            String        @id @default(cuid())
+  userId        String        @map("user_id")
+  groupId       String?       @map("group_id")
+  title         String
+  vendor        String?
+  amount        Decimal       @db.Decimal(15, 2)
+  currency      String        @default("BDT")
+  dueDate       DateTime      @map("due_date") @db.Date
+  isRecurring   Boolean       @default(false) @map("is_recurring")
+  frequency     Recurrence?
+  categoryId    String?       @map("category_id")
+  paymentMethod PaymentMethod @default(CASH) @map("payment_method")
+  status        BillStatus    @default(UNPAID)
+  paidAt        DateTime?     @map("paid_at")
+  notes         String?       @db.Text
+  createdAt     DateTime      @default(now()) @map("created_at")
+  updatedAt     DateTime      @updatedAt @map("updated_at")
+
+  user          User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  group         Group?        @relation(fields: [groupId], references: [id])
+  category      Category?     @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+
+  @@index([userId, status, dueDate])
+  @@index([groupId, status, dueDate])
+  @@map("bills")
 }

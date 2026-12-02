@@ -8,6 +8,8 @@ export default defineConfig({
     environment: "jsdom",
     globals: true,
     setupFiles: ["./src/test/setup.ts"],
+    include: ["src/**/*.{test,spec}.?(c|m)[jt]s?(x)"],
+    exclude: ["lifehub-phase2/**", "**/node_modules/**", "**/.git/**"],
     alias: {
       "@": path.resolve(__dirname, "./src"),
     },

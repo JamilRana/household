@@ -1,41 +1,48 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { Pagination } from "@/components/ui/pagination";
-import { Search, ShoppingBasket, Calendar } from "lucide-react";
+import { Search, ShoppingBasket, Calendar, X, RotateCcw, Filter, CheckCircle2, ShoppingCart } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { GroceryItemCard } from "./grocery-item";
 import { cn } from "@/lib/utils";
-import { format, isBefore, isAfter } from "date-fns";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { format, isToday, isYesterday, subDays, startOfMonth, endOfMonth, isWithinInterval } from "date-fns";
+import { formatMoney } from "@/lib/format";
 
 interface GroceryListWithFiltersProps {
   initialItems: any[];
 }
 
 const getPurchaseMonthOptions = () => {
-  const options = [];
+  const options: { label: string; value: string }[] = [];
   const currentDate = new Date();
-  
-  options.push({ label: "All Purchases", value: "ALL" });
-  options.push({ label: "This Month", value: "THIS_MONTH" });
-  options.push({ label: "Last Month", value: "LAST_MONTH" });
 
-  for (let i = 0; i < 12; i++) {
+  options.push({ label: "All Purchases", value: "ALL" });
+  options.push({ label: "Today", value: "TODAY" });
+  options.push({ label: "Yesterday", value: "YESTERDAY" });
+  options.push({ label: "Last 7 Days", value: "THIS_WEEK" });
+  options.push({ label: `This Month (${format(currentDate, "MMM yyyy")})`, value: "THIS_MONTH" });
+
+  const lastMonthDate = new Date(currentDate.getFullYear(), currentDate.getMonth() - 1, 1);
+  options.push({ label: `Last Month (${format(lastMonthDate, "MMM yyyy")})`, value: "LAST_MONTH" });
+
+  // Generate previous 12 months
+  for (let i = 2; i < 12; i++) {
     const d = new Date(currentDate.getFullYear(), currentDate.getMonth() - i, 1);
-    const label = `Purchased in ${format(d, "MMMM yyyy")}`;
+    const label = format(d, "MMMM yyyy");
     const value = format(d, "yyyy-MM");
-    
-    if (i > 1) {
-      options.push({ label, value });
-    }
+    options.push({ label, value });
   }
+
+  options.push({ label: "Specific Date...", value: "CUSTOM_DATE" });
   return options;
 };
 
@@ -43,208 +50,392 @@ export function GroceryListWithFilters({ initialItems }: GroceryListWithFiltersP
   const [items, setItems] = useState(initialItems);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<"PENDING" | "PURCHASED">("PENDING");
-  const [monthFilter, setMonthFilter] = useState("ALL");
+  const [dateFilter, setDateFilter] = useState<string>("ALL");
+  const [customDate, setCustomDate] = useState<string>("");
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
 
   // Pagination State
   const [currentPage, setCurrentPage] = useState(1);
-  const itemsPerPage = 5;
+  const itemsPerPage = 12;
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [search, statusFilter, monthFilter, selectedCategory, items]);
+  }, [search, statusFilter, dateFilter, customDate, selectedCategory, items]);
 
-  const monthOptions = getPurchaseMonthOptions();
-  const selectedMonthLabel = monthOptions.find(opt => opt.value === monthFilter)?.label || "All Purchases";
+  const monthOptions = useMemo(() => getPurchaseMonthOptions(), []);
+  const dateOptionsMap = useMemo(() => {
+    return Object.fromEntries(monthOptions.map((o) => [o.value, o.label]));
+  }, [monthOptions]);
 
   // Sync state if items change or toggled
   const handleToggleState = (id: string, newStatus: string, actualPrice?: number) => {
-    setItems(prev => prev.map(item => {
-      if (item.id === id) {
-        return {
-          ...item,
-          status: newStatus,
-          actualPrice: actualPrice !== undefined ? actualPrice : item.actualPrice,
-          purchasedAt: newStatus === "PURCHASED" ? new Date() : null,
-        };
-      }
-      return item;
-    }));
+    setItems((prev) =>
+      prev.map((item) => {
+        if (item.id === id) {
+          return {
+            ...item,
+            status: newStatus,
+            actualPrice: actualPrice !== undefined ? actualPrice : item.actualPrice,
+            purchasedAt: newStatus === "PURCHASED" ? (item.purchasedAt || new Date()) : null,
+          };
+        }
+        return item;
+      })
+    );
   };
 
-  // Remove deleted items
   const handleDeleteState = (id: string) => {
-    setItems(prev => prev.filter(item => item.id !== id));
+    setItems((prev) => prev.filter((item) => item.id !== id));
   };
 
   // Categories list based on items
-  const categoriesList = Array.from(new Set(items.map((i: any) => i.category || "Uncategorized"))) as string[];
+  const categoriesList = useMemo(() => {
+    return Array.from(new Set(items.map((i: any) => i.category || "Uncategorized"))).filter(Boolean) as string[];
+  }, [items]);
 
-  const filteredItems = items.filter(item => {
-    // Status match
-    if (item.status !== statusFilter) return false;
+  const pendingCount = useMemo(() => items.filter((i) => i.status === "PENDING").length, [items]);
+  const purchasedCount = useMemo(() => items.filter((i) => i.status === "PURCHASED").length, [items]);
 
-    // Search match
-    const matchesSearch = item.name.toLowerCase().includes(search.toLowerCase());
-    if (!matchesSearch) return false;
+  const filteredItems = useMemo(() => {
+    return items.filter((item) => {
+      // 1. Status match
+      if (item.status !== statusFilter) return false;
 
-    // Category match
-    if (selectedCategory && item.category !== selectedCategory) return false;
-
-    // Date/Month match (only for PURCHASED items since pending items are active)
-    if (statusFilter === "PURCHASED" && monthFilter !== "ALL") {
-      const purchaseDate = item.purchasedAt ? new Date(item.purchasedAt) : new Date(item.createdAt);
-      const today = new Date();
-      
-      if (monthFilter === "THIS_MONTH") {
-        return purchaseDate.getFullYear() === today.getFullYear() && purchaseDate.getMonth() === today.getMonth();
+      // 2. Search match
+      if (search.trim()) {
+        const query = search.trim().toLowerCase();
+        const matchesName = (item.name || "").toLowerCase().includes(query);
+        const matchesCategory = (item.category || "").toLowerCase().includes(query);
+        if (!matchesName && !matchesCategory) return false;
       }
-      if (monthFilter === "LAST_MONTH") {
-        const lastMonth = new Date(today.getFullYear(), today.getMonth() - 1, 1);
-        return purchaseDate.getFullYear() === lastMonth.getFullYear() && purchaseDate.getMonth() === lastMonth.getMonth();
-      }
-      
-      const [year, month] = monthFilter.split("-").map(Number);
-      return purchaseDate.getFullYear() === year && (purchaseDate.getMonth() + 1) === month;
-    }
 
-    return true;
-  });
+      // 3. Category match
+      if (selectedCategory && (item.category || "Uncategorized") !== selectedCategory) {
+        return false;
+      }
+
+      // 4. Date / Month match for PURCHASED items
+      if (statusFilter === "PURCHASED") {
+        if (dateFilter === "CUSTOM_DATE" && customDate) {
+          const raw = item.purchasedAt || item.updatedAt || item.createdAt;
+          if (!raw) return false;
+          const pDate = new Date(raw);
+          if (isNaN(pDate.getTime())) return false;
+          const itemDateStr = format(pDate, "yyyy-MM-dd");
+          if (itemDateStr !== customDate) return false;
+        } else if (dateFilter !== "ALL" && dateFilter !== "CUSTOM_DATE") {
+          const raw = item.purchasedAt || item.updatedAt || item.createdAt;
+          if (!raw) return false;
+          const pDate = new Date(raw);
+          if (isNaN(pDate.getTime())) return false;
+
+          const today = new Date();
+
+          if (dateFilter === "TODAY") {
+            if (!isToday(pDate)) return false;
+          } else if (dateFilter === "YESTERDAY") {
+            if (!isYesterday(pDate)) return false;
+          } else if (dateFilter === "THIS_WEEK") {
+            const weekAgo = subDays(today, 7);
+            if (pDate < weekAgo) return false;
+          } else if (dateFilter === "THIS_MONTH") {
+            if (pDate.getFullYear() !== today.getFullYear() || pDate.getMonth() !== today.getMonth()) {
+              return false;
+            }
+          } else if (dateFilter === "LAST_MONTH") {
+            const lastMonth = new Date(today.getFullYear(), today.getMonth() - 1, 1);
+            if (pDate.getFullYear() !== lastMonth.getFullYear() || pDate.getMonth() !== lastMonth.getMonth()) {
+              return false;
+            }
+          } else if (/^\d{4}-\d{2}$/.test(dateFilter)) {
+            const [year, month] = dateFilter.split("-").map(Number);
+            if (pDate.getFullYear() !== year || pDate.getMonth() + 1 !== month) {
+              return false;
+            }
+          }
+        }
+      }
+
+      return true;
+    });
+  }, [items, statusFilter, search, selectedCategory, dateFilter, customDate]);
+
+  const totalSpentInView = useMemo(() => {
+    return filteredItems.reduce((acc, curr) => acc + (Number(curr.actualPrice) || 0), 0);
+  }, [filteredItems]);
+
+  const hasActiveFilters = Boolean(
+    search.trim() || selectedCategory || (statusFilter === "PURCHASED" && (dateFilter !== "ALL" || customDate))
+  );
+
+  const clearAllFilters = () => {
+    setSearch("");
+    setSelectedCategory(null);
+    setDateFilter("ALL");
+    setCustomDate("");
+  };
 
   const totalPages = Math.ceil(filteredItems.length / itemsPerPage) || 1;
   const startIndex = (currentPage - 1) * itemsPerPage;
   const paginatedItems = filteredItems.slice(startIndex, startIndex + itemsPerPage);
 
   return (
-    <div className="space-y-8">
-      {/* Category Pills */}
-      <div className="flex flex-wrap gap-2">
-        <div 
-          onClick={() => setSelectedCategory(null)}
-          className={cn(
-            "px-4 py-1.5 rounded-full text-xs font-semibold shadow-sm transition-colors cursor-pointer border",
-            !selectedCategory 
-              ? "bg-emerald-600 border-emerald-600 text-white" 
-              : "bg-white dark:bg-slate-900 border-slate-100 dark:border-slate-800 text-slate-500 hover:border-emerald-500"
-          )}
-        >
-          All Categories
-        </div>
-        {categoriesList.map((cat: string) => (
-          <div 
-            key={cat} 
-            onClick={() => setSelectedCategory(cat)}
+    <div className="space-y-6">
+      {/* Top Segmented Navigation & Search Row */}
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between border-b border-rule pb-4">
+        {/* Status Mode Tabs (Galley Style) */}
+        <div className="inline-flex p-1 rounded-xl bg-secondary/80 border border-rule gap-1 self-start">
+          <button
+            type="button"
+            onClick={() => setStatusFilter("PENDING")}
             className={cn(
-              "px-4 py-1.5 rounded-full text-xs font-semibold shadow-sm transition-colors cursor-pointer border",
-              selectedCategory === cat 
-                ? "bg-emerald-600 border-emerald-600 text-white" 
-                : "bg-white dark:bg-slate-900 border-slate-100 dark:border-slate-800 text-slate-500 hover:border-emerald-500"
+              "flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold transition-all cursor-pointer",
+              statusFilter === "PENDING"
+                ? "bg-card text-foreground shadow-xs border border-rule"
+                : "text-muted-foreground hover:text-foreground"
             )}
           >
-            {cat}
-          </div>
-        ))}
-      </div>
-
-      {/* Main List Section */}
-      <div className="space-y-6">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 px-2">
-          {/* Status Tabs */}
-          <div className="flex bg-slate-100 dark:bg-slate-800/80 p-1 rounded-2xl w-fit self-start shadow-inner border border-slate-200/20">
-            <Button
-              variant="ghost"
-              onClick={() => setStatusFilter("PENDING")}
+            <ShoppingCart className="size-3.5 text-primary" />
+            <span>Shopping List</span>
+            <span
               className={cn(
-                "rounded-xl font-semibold text-xs px-6 h-10 transition-all",
+                "px-1.5 py-0.2 rounded-full text-[10px] font-bold",
                 statusFilter === "PENDING"
-                  ? "bg-white dark:bg-slate-900 shadow-sm text-emerald-600"
-                  : "text-slate-400 hover:text-slate-600"
+                  ? "bg-primary/10 text-primary"
+                  : "bg-muted text-muted-foreground"
               )}
             >
-              Shopping List
-            </Button>
-            <Button
-              variant="ghost"
-              onClick={() => setStatusFilter("PURCHASED")}
-              className={cn(
-                "rounded-xl font-semibold text-xs px-6 h-10 transition-all",
-                statusFilter === "PURCHASED"
-                  ? "bg-white dark:bg-slate-900 shadow-sm text-emerald-600"
-                  : "text-slate-400 hover:text-slate-600"
-              )}
-            >
-              Purchase History
-            </Button>
-          </div>
+              {pendingCount}
+            </span>
+          </button>
 
-          <div className="flex flex-wrap gap-2 items-center w-full md:w-auto">
-            {/* Quick Search */}
-            <div className="relative flex-1 md:w-64 min-w-[200px]">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
-              <Input 
-                placeholder="Quick search..." 
-                className="pl-9 h-11 rounded-2xl bg-slate-50 dark:bg-slate-900 border-none shadow-sm focus-visible:ring-emerald-500 font-bold text-xs" 
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-              />
-            </div>
-
-            {/* Expiry / Purchase Month Filter */}
-            {statusFilter === "PURCHASED" && (
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button variant="outline" className="h-11 px-5 rounded-2xl border-slate-100 bg-white dark:bg-slate-900 shadow-sm font-semibold text-xs gap-2 shrink-0 animate-in fade-in slide-in-from-top-1 duration-200">
-                    <Calendar className="h-4 w-4" />
-                    {selectedMonthLabel}
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent className="rounded-2xl p-2 max-h-[300px] overflow-y-auto min-w-[200px]">
-                  {monthOptions.map(opt => (
-                    <DropdownMenuItem key={opt.value} onClick={() => setMonthFilter(opt.value)} className="rounded-xl font-bold">
-                      {opt.label}
-                    </DropdownMenuItem>
-                  ))}
-                </DropdownMenuContent>
-              </DropdownMenu>
+          <button
+            type="button"
+            onClick={() => setStatusFilter("PURCHASED")}
+            className={cn(
+              "flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold transition-all cursor-pointer",
+              statusFilter === "PURCHASED"
+                ? "bg-card text-foreground shadow-xs border border-rule"
+                : "text-muted-foreground hover:text-foreground"
             )}
-          </div>
+          >
+            <CheckCircle2 className="size-3.5 text-emerald-600 dark:text-emerald-400" />
+            <span>Purchase History</span>
+            <span
+              className={cn(
+                "px-1.5 py-0.2 rounded-full text-[10px] font-bold",
+                statusFilter === "PURCHASED"
+                  ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+                  : "bg-muted text-muted-foreground"
+              )}
+            >
+              {purchasedCount}
+            </span>
+          </button>
         </div>
 
-        {/* List of items */}
-        {paginatedItems.length > 0 ? (
-          <div className="space-y-6">
-            <div className="grid gap-4 animate-in fade-in duration-300">
-              {paginatedItems.map((item: any) => (
-                <GroceryItemCard 
-                  key={item.id} 
-                  item={item} 
-                />
-              ))}
+        {/* Search & Date/Month Filters */}
+        <div className="flex flex-wrap items-center gap-2.5">
+          {/* Quick Search */}
+          <div className="relative min-w-[200px] sm:w-64">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-3.5 text-muted-foreground" />
+            <Input
+              placeholder="Search items or categories..."
+              className="pl-8.5 pr-8 h-9 text-xs font-medium rounded-lg bg-background border-rule"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+            {search && (
+              <button
+                type="button"
+                onClick={() => setSearch("")}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
+                aria-label="Clear search"
+              >
+                <X className="size-3.5" />
+              </button>
+            )}
+          </div>
+
+          {/* Date & Month Filter (Active in Purchase History) */}
+          {statusFilter === "PURCHASED" && (
+            <div className="flex items-center gap-2">
+              <div className="w-48 sm:w-56">
+                <Select
+                  items={dateOptionsMap}
+                  value={dateFilter}
+                  onValueChange={(val) => setDateFilter(val || "ALL")}
+                >
+                  <SelectTrigger className="h-9 text-xs rounded-lg border-rule font-medium">
+                    <div className="flex items-center gap-1.5 truncate">
+                      <Calendar className="size-3.5 text-primary shrink-0" />
+                      <SelectValue placeholder="Filter by date...">
+                        {(val) => dateOptionsMap[val] || val}
+                      </SelectValue>
+                    </div>
+                  </SelectTrigger>
+                  <SelectContent className="max-h-72">
+                    {monthOptions.map((opt) => (
+                      <SelectItem key={opt.value} value={opt.value} label={opt.label} className="text-xs">
+                        {opt.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              {/* Exact Date Picker if CUSTOM_DATE is selected */}
+              {dateFilter === "CUSTOM_DATE" && (
+                <div className="relative">
+                  <Input
+                    type="date"
+                    value={customDate}
+                    onChange={(e) => setCustomDate(e.target.value)}
+                    className="h-9 text-xs font-mono rounded-lg border-rule bg-background w-36"
+                    title="Pick specific date"
+                  />
+                </div>
+              )}
             </div>
-            <div className="bg-slate-50/50 dark:bg-slate-900/10 p-6 rounded-2xl mt-4">
-              <Pagination 
+          )}
+
+          {/* Reset Filters Button */}
+          {hasActiveFilters && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={clearAllFilters}
+              className="h-9 px-2.5 text-xs text-muted-foreground hover:text-foreground gap-1.5"
+              title="Reset all filters"
+            >
+              <RotateCcw className="size-3.5" />
+              <span className="hidden sm:inline">Reset</span>
+            </Button>
+          )}
+        </div>
+      </div>
+
+      {/* Category Filter Pills (Galley Style) */}
+      {categoriesList.length > 0 && (
+        <div className="flex flex-wrap items-center gap-1.5 pt-1">
+          <span className="text-[11px] font-semibold text-muted-foreground mr-1 flex items-center gap-1">
+            <Filter className="size-3" /> Category:
+          </span>
+          <button
+            type="button"
+            onClick={() => setSelectedCategory(null)}
+            className={cn(
+              "px-3 py-1 rounded-full text-xs font-semibold transition-colors cursor-pointer border",
+              !selectedCategory
+                ? "bg-primary text-primary-foreground border-primary"
+                : "bg-secondary/60 hover:bg-secondary text-muted-foreground border-rule"
+            )}
+          >
+            All
+          </button>
+          {categoriesList.map((cat) => (
+            <button
+              key={cat}
+              type="button"
+              onClick={() => setSelectedCategory(selectedCategory === cat ? null : cat)}
+              className={cn(
+                "px-3 py-1 rounded-full text-xs font-semibold transition-colors cursor-pointer border",
+                selectedCategory === cat
+                  ? "bg-primary text-primary-foreground border-primary"
+                  : "bg-secondary/60 hover:bg-secondary text-muted-foreground border-rule"
+              )}
+            >
+              {cat}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {/* Purchase History Active Filter Banner */}
+      {statusFilter === "PURCHASED" && (
+        <div className="flex items-center justify-between p-3 rounded-xl bg-secondary/40 border border-rule text-xs">
+          <div className="flex items-center gap-2">
+            <span className="font-semibold text-foreground">
+              Showing {filteredItems.length} {filteredItems.length === 1 ? "purchase" : "purchases"}
+            </span>
+            {dateFilter !== "ALL" && (
+              <span className="text-muted-foreground">
+                ({monthOptions.find((m) => m.value === dateFilter)?.label || customDate})
+              </span>
+            )}
+          </div>
+          <div className="flex items-center gap-1.5">
+            <span className="text-muted-foreground font-medium">Total Spent:</span>
+            <b className="font-bold text-emerald-700 dark:text-emerald-400 tabular-nums">
+              {formatMoney(totalSpentInView)}
+            </b>
+          </div>
+        </div>
+      )}
+
+      {/* Items Grid List */}
+      {paginatedItems.length > 0 ? (
+        <div className="space-y-4">
+          <div className="grid gap-2 sm:grid-cols-2">
+            {paginatedItems.map((item: any) => (
+              <GroceryItemCard
+                key={item.id}
+                item={item}
+                onPriceChange={(id, price) => handleToggleState(id, "PURCHASED", price)}
+                onStatusChange={(id, newStatus, price) => handleToggleState(id, newStatus, price)}
+                onDelete={handleDeleteState}
+              />
+            ))}
+          </div>
+
+          {/* Pagination Controls */}
+          {totalPages > 1 && (
+            <div className="flex items-center justify-between pt-4 border-t border-rule text-xs text-muted-foreground">
+              <span>
+                Page {currentPage} of {totalPages} ({filteredItems.length} items total)
+              </span>
+              <Pagination
                 currentPage={currentPage}
                 totalPages={totalPages}
                 onPageChange={setCurrentPage}
               />
             </div>
+          )}
+        </div>
+      ) : (
+        <div className="text-center py-16 border border-dashed border-rule rounded-2xl space-y-3 bg-card/40">
+          <div className="bg-primary/10 text-primary w-12 h-12 rounded-full flex items-center justify-center mx-auto shadow-xs">
+            <ShoppingBasket className="size-6" />
           </div>
-        ) : (
-          <div className="text-center py-24 border-2 border-dashed border-slate-100 dark:border-slate-800 rounded-2xl space-y-4">
-            <div className="bg-slate-50 dark:bg-slate-900 w-24 h-24 rounded-full flex items-center justify-center mx-auto shadow-inner">
-              <ShoppingBasket className="h-10 w-10 text-slate-200" />
-            </div>
-            <div className="space-y-1">
-              <p className="text-slate-900 dark:text-slate-100 text-xl font-semibold">
-                {statusFilter === "PENDING" ? "Shopping list empty" : "No purchase history"}
-              </p>
-              <p className="text-sm text-slate-400 font-bold">
-                {statusFilter === "PENDING" ? "Add items to your lists to see them here." : "Items you purchase will appear here."}
-              </p>
-            </div>
+          <div className="space-y-1">
+            <p className="text-foreground text-sm font-semibold">
+              {statusFilter === "PENDING"
+                ? "No pending grocery items"
+                : "No purchases found for this period"}
+            </p>
+            <p className="text-xs text-muted-foreground max-w-sm mx-auto">
+              {statusFilter === "PENDING"
+                ? hasActiveFilters
+                  ? "Try clearing your search or category filter."
+                  : "Add items using the quick add bar or the button above."
+                : hasActiveFilters
+                ? "Try selecting 'All Purchases' or a different date/month."
+                : "Items you check off as bought will appear here in your purchase history."}
+            </p>
           </div>
-        )}
-      </div>
+          {hasActiveFilters && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={clearAllFilters}
+              className="h-8 text-xs gap-1.5"
+            >
+              <RotateCcw className="size-3" />
+              <span>Clear Filters</span>
+            </Button>
+          )}
+        </div>
+      )}
     </div>
   );
 }

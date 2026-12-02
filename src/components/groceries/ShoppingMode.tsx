@@ -2,7 +2,7 @@
 
 import { useState, useTransition, useEffect } from "react";
 import { toast } from "sonner";
-import { formatMoney } from "@/lib/format";
+import { formatMoney, getCurrencySymbol } from "@/lib/format";
 import { Check, ArrowLeft, ShoppingBag, ShoppingCart, Tag, ChevronRight, X, CircleDollarSign, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -149,6 +149,7 @@ export function ShoppingMode({ initialItems }: ShoppingModeProps) {
                             <p className="font-semibold text-xl leading-tight">{item.name}</p>
                             <p className="text-xs font-semibold text-muted-foreground mt-1 opacity-60">
                               {item.quantity} {item.unit} • {item.list?.name}
+                              {item.estimatedPrice ? ` • Est: ${formatMoney(item.estimatedPrice)}` : ""}
                             </p>
                           </div>
                         </div>
@@ -191,22 +192,50 @@ export function ShoppingMode({ initialItems }: ShoppingModeProps) {
                 </div>
                 
                 <div className="space-y-4">
-                  <div className="p-6 bg-primary/5 rounded-2xl space-y-1">
+                  <div className="p-4 bg-primary/5 rounded-2xl space-y-1">
                     <p className="text-xs font-semibold text-primary">Calculated Total</p>
-                    <p className="text-4xl font-semibold tracking-tight">{formatMoney(actualRunningTotal)}</p>
+                    <p className="text-3xl font-semibold tracking-tight">{formatMoney(actualRunningTotal)}</p>
                   </div>
 
-                  <div className="space-y-2">
-                    <label className="text-xs font-semibold text-muted-foreground ml-1">Manual Override (Optional)</label>
+                  {/* Purchased items price review */}
+                  {Object.keys(purchasedPrices).length > 0 && (
+                    <div className="space-y-2 max-h-44 overflow-y-auto pr-1">
+                      <p className="text-xs font-semibold text-muted-foreground">Item Prices ({Object.keys(purchasedPrices).length})</p>
+                      {Object.entries(purchasedPrices).map(([id, price]) => {
+                        const original = initialItems.find((i) => i.id === id);
+                        return (
+                          <div key={id} className="flex items-center justify-between text-xs p-2 rounded-lg bg-muted/40">
+                            <span className="font-medium truncate max-w-[180px]">{original?.name || "Item"}</span>
+                            <div className="flex items-center gap-1">
+                              <span className="text-muted-foreground font-semibold">{getCurrencySymbol()}</span>
+                              <input
+                                type="number"
+                                step="0.01"
+                                min="0"
+                                value={price || ""}
+                                onChange={(e) => {
+                                  const val = parseFloat(e.target.value) || 0;
+                                  setPurchasedPrices((prev) => ({ ...prev, [id]: val }));
+                                }}
+                                className="h-7 w-20 px-1.5 text-right font-mono font-semibold rounded border border-input bg-background text-xs"
+                              />
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-semibold text-muted-foreground ml-1">Manual Total (Optional Override)</label>
                     <div className="relative">
-                      <span className="absolute left-6 top-1/2 -translate-y-1/2 text-2xl font-semibold text-muted-foreground">$</span>
+                      <span className="absolute left-4 top-1/2 -translate-y-1/2 text-xl font-semibold text-muted-foreground">{getCurrencySymbol()}</span>
                       <Input 
                         type="number"
                         placeholder={actualRunningTotal.toFixed(2)}
                         value={manualTotal}
                         onChange={(e) => setManualTotal(e.target.value)}
-                        className="h-20 pl-12 text-3xl font-semibold rounded-2xl bg-muted/50 border-none focus-visible:ring-4 focus-visible:ring-primary/20"
-                        autoFocus
+                        className="h-14 pl-10 text-xl font-semibold rounded-2xl bg-muted/50 border-none focus-visible:ring-2 focus-visible:ring-primary/20"
                       />
                     </div>
                   </div>

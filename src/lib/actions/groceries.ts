@@ -440,6 +440,63 @@ export async function updateItemStatus(itemId: string, status: ItemStatus, actua
       }
     }
 
+    // When an already-purchased item gets a price added or updated, sync with Finance
+    if (alreadyPurchased && status === "PURCHASED" && actualPrice !== undefined) {
+      const amount = price ?? 0;
+      if (amount > 0) {
+        const financeCategory = await getOrCreateFinanceCategory(tx, session.user!.id!, row.category);
+        const existingTx = await tx.transaction.findFirst({
+          where: {
+            userId: session.user!.id!,
+            description: `Purchased: ${row.name}`,
+            type: "EXPENSE",
+          },
+          orderBy: { createdAt: "desc" },
+        });
+
+        if (existingTx) {
+          await tx.transaction.update({
+            where: { id: existingTx.id },
+            data: {
+              amount,
+              currency: DEFAULT_CURRENCY,
+              encryptedAmount: encrypt(amount.toFixed(2), session.user!.id!),
+            },
+          });
+        } else {
+          await tx.transaction.create({
+            data: {
+              userId: session.user!.id!,
+              groupId,
+              type: "EXPENSE",
+              amount,
+              currency: DEFAULT_CURRENCY,
+              categoryId: financeCategory.id,
+              date: row.purchasedAt || new Date(),
+              description: `Purchased: ${row.name}`,
+              paymentMethod: "CASH",
+              encryptedAmount: encrypt(amount.toFixed(2), session.user!.id!),
+            },
+          });
+        }
+      }
+    }
+
+    // If an item is un-marked from PURCHASED back to PENDING, remove matching transaction
+    if (status === "PENDING" && alreadyPurchased) {
+      const existingTx = await tx.transaction.findFirst({
+        where: {
+          userId: session.user!.id!,
+          description: `Purchased: ${item.name}`,
+          type: "EXPENSE",
+        },
+        orderBy: { createdAt: "desc" },
+      });
+      if (existingTx) {
+        await tx.transaction.delete({ where: { id: existingTx.id } });
+      }
+    }
+
     return row;
   });
 
@@ -464,7 +521,8 @@ export async function updateItemStatus(itemId: string, status: ItemStatus, actua
   }
 
   revalidatePath("/groceries");
-  revalidatePath("/pantry");
+  if (item.listId) revalidatePath(`/groceries/${item.listId}`);
+  revalidatePath("/dashboard");
   revalidatePath("/finance");
   return {
     ...updated,
@@ -472,6 +530,10 @@ export async function updateItemStatus(itemId: string, status: ItemStatus, actua
     estimatedPrice: updated.estimatedPrice ? Number(updated.estimatedPrice) : null,
     actualPrice: updated.actualPrice ? Number(updated.actualPrice) : null,
   };
+}
+
+export async function updateGroceryItemPrice(itemId: string, price: number) {
+  return await updateItemStatus(itemId, "PURCHASED", price);
 }
 
 // --- Shopping Session ---

@@ -298,8 +298,8 @@ export async function resetUserPassword(userId: string, newPassword: string) {
   const { session, user: actor } = await checkAdmin();
   if (userId !== actor.id) await assertCanManage(actor.role, userId);
 
-  if (newPassword.length < 10 || newPassword.length > 72) {
-    throw new Error("Password must be between 10 and 72 characters");
+  if (newPassword.length < 6 || newPassword.length > 72) {
+    throw new Error("Password must be between 6 and 72 characters");
   }
 
   const hashed = await bcrypt.hash(newPassword, 12);
@@ -309,7 +309,7 @@ export async function resetUserPassword(userId: string, newPassword: string) {
       where: { id: userId },
       data: {
         password: hashed,
-        sessionVersion: { increment: 1 },
+        ...(userId !== actor.id ? { sessionVersion: { increment: 1 } } : {}),
       },
     }),
     prisma.auditLog.create({
@@ -323,6 +323,7 @@ export async function resetUserPassword(userId: string, newPassword: string) {
   ]);
 
   revalidatePath("/admin/users");
+  return { success: true };
 }
 
 export async function deleteUser(userId: string) {

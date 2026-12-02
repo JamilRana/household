@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { addGroceryItems } from "@/lib/actions/groceries";
 import { parseMultiGroceryInput } from "@/lib/grocery-parser";
@@ -25,6 +25,7 @@ import {
 import { Plus, Trash2, Loader2, Sparkles, ClipboardList, Rows3 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+import { getCurrencySymbol } from "@/lib/format";
 
 const COMMON_STAPLES = [
   "Milk",
@@ -91,6 +92,10 @@ export function AddGroceryItemModal({
       estimatedPrice: "",
     },
   ]);
+
+  const listMap = useMemo(() => {
+    return Object.fromEntries(lists.map((l) => [l.id, l.name]));
+  }, [lists]);
 
   // Keep selected list in sync if defaultListId or lists change
   useEffect(() => {
@@ -334,13 +339,15 @@ export function AddGroceryItemModal({
           <div className="space-y-1.5 shrink-0">
             <label className="text-xs font-semibold text-foreground">Destination List</label>
             {lists.length > 0 ? (
-              <Select value={selectedListId} onValueChange={(val) => setSelectedListId(val || "")}>
+              <Select items={listMap} value={selectedListId} onValueChange={(val) => setSelectedListId(val || "")}>
                 <SelectTrigger className="h-9 text-xs">
-                  <SelectValue placeholder="Select grocery list" />
+                  <SelectValue placeholder="Select grocery list">
+                    {(val) => listMap[val] || val}
+                  </SelectValue>
                 </SelectTrigger>
                 <SelectContent className="text-xs">
                   {lists.map((l) => (
-                    <SelectItem key={l.id} value={l.id}>
+                    <SelectItem key={l.id} value={l.id} label={l.name}>
                       {l.name}
                     </SelectItem>
                   ))}
@@ -426,6 +433,19 @@ export function AddGroceryItemModal({
                         </select>
                       </div>
                     )}
+
+                    <div className="w-20 shrink-0 hidden sm:block">
+                      <Input
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        placeholder={`${getCurrencySymbol()} Est`}
+                        value={row.estimatedPrice}
+                        onChange={(e) => updateRow(row.id, "estimatedPrice", e.target.value)}
+                        className="h-8 text-xs font-mono text-center"
+                        title={`Estimated price in ${getCurrencySymbol()} (optional)`}
+                      />
+                    </div>
 
                     <Button
                       type="button"

@@ -31,7 +31,10 @@ export async function changePassword(values: z.infer<typeof ChangePasswordSchema
   const session = await auth();
   if (!session?.user?.id) throw new Error("Unauthorized");
 
-  const validated = ChangePasswordSchema.parse(values);
+  const validated = ChangePasswordSchema.safeParse(values);
+  if (!validated.success) {
+    throw new Error(validated.error.errors[0]?.message || "Invalid input");
+  }
 
   const user = await prisma.user.findUnique({
     where: { id: session.user.id },
@@ -39,17 +42,16 @@ export async function changePassword(values: z.infer<typeof ChangePasswordSchema
 
   if (!user?.password) throw new Error("No password set for this account");
 
-  const isValid = await bcrypt.compare(validated.currentPassword, user.password);
+  const isValid = await bcrypt.compare(validated.data.currentPassword, user.password);
   if (!isValid) throw new Error("Current password is incorrect");
 
-  const hashed = await bcrypt.hash(validated.newPassword, 12);
+  const hashed = await bcrypt.hash(validated.data.newPassword, 12);
 
   await prisma.$transaction([
     prisma.user.update({
       where: { id: session.user.id },
       data: {
         password: hashed,
-        sessionVersion: { increment: 1 }, // Invalidate other active sessions
       },
     }),
     prisma.auditLog.create({
@@ -63,6 +65,7 @@ export async function changePassword(values: z.infer<typeof ChangePasswordSchema
   ]);
 
   revalidatePath("/settings");
+  return { success: true };
 }
 
 export async function deleteAccount() {

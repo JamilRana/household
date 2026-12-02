@@ -188,7 +188,10 @@ export async function createTransaction(values: z.infer<typeof CreateTransaction
   });
 
   revalidatePath("/finance");
-  return transaction;
+  return {
+    ...transaction,
+    amount: Number(transaction?.amount ?? amount),
+  };
 }
 
 export async function getTransactions(options: {
@@ -325,7 +328,10 @@ export async function createBudget(values: z.infer<typeof CreateBudgetSchema>) {
   });
 
   revalidatePath("/finance");
-  return budget;
+  return {
+    ...budget,
+    amount: Number(budget?.amount ?? validatedBudget.amount),
+  };
 }
 
 export async function deleteTransaction(id: string) {
@@ -390,7 +396,10 @@ export async function createRecurringRule(values: z.infer<typeof CreateRecurring
   });
 
   revalidatePath("/finance");
-  return rule;
+  return {
+    ...rule,
+    amount: Number(rule?.amount ?? validated.amount),
+  };
 }
 
 export async function getRecurringRules() {
@@ -399,7 +408,7 @@ export async function getRecurringRules() {
 
   const groupId = await getActiveGroupId(session.user.id);
 
-  return await prisma.recurringRule.findMany({
+  const rules = await prisma.recurringRule.findMany({
     where: {
       OR: [{ userId: session.user.id }, { groupId: groupId ?? NO_GROUP }],
       isActive: true,
@@ -407,6 +416,11 @@ export async function getRecurringRules() {
     include: { category: true },
     orderBy: { nextRunDate: "asc" },
   });
+
+  return (rules || []).map((r) => ({
+    ...r,
+    amount: Number(r.amount),
+  }));
 }
 
 export async function deleteRecurringRule(id: string) {

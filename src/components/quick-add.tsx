@@ -29,6 +29,7 @@ import {
 } from "@/lib/actions/groceries";
 import { parseMultiGroceryInput } from "@/lib/grocery-parser";
 import { getCategories, createTransaction } from "@/lib/actions/finance";
+import { formatMoney, getCurrencySymbol } from "@/lib/format";
 
 type Kind = "task" | "grocery" | "expense" | "income";
 
@@ -210,7 +211,7 @@ export function QuickAdd() {
           paymentMethod: "CASH",
         } as any);
         toast.success(
-          `${kind === "income" ? "Income" : "Expense"} recorded: $${value.toFixed(2)}`
+          `${kind === "income" ? "Income" : "Expense"} recorded: ${formatMoney(value)}`
         );
       } else if (kind === "task") {
         await createTask({
@@ -328,8 +329,8 @@ export function QuickAdd() {
               <div className="space-y-1.5">
                 <label className="text-xs font-medium text-foreground">Amount</label>
                 <div className="relative">
-                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">
-                    $
+                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm font-bold text-muted-foreground">
+                    {getCurrencySymbol()}
                   </span>
                   <Input
                     type="number"

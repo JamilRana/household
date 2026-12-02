@@ -78,6 +78,7 @@ export default function AdminUsersPage() {
   const [passwordOpen, setPasswordOpen] = useState(false);
   const [creating, setCreating] = useState(false);
   const [updating, setUpdating] = useState(false);
+  const [resettingPassword, setResettingPassword] = useState(false);
 
   const [newUser, setNewUser] = useState({ name: "", email: "", password: "" });
   const [editUser, setEditUser] = useState({ name: "", email: "" });
@@ -154,6 +155,7 @@ export default function AdminUsersPage() {
 
   const handleResetPassword = async () => {
     if (!selectedUser || newPassword.length < 6) return;
+    setResettingPassword(true);
     try {
       await resetUserPassword(selectedUser.id, newPassword);
       toast.success("Password reset successfully");
@@ -161,6 +163,8 @@ export default function AdminUsersPage() {
       setNewPassword("");
     } catch (err: any) {
       toast.error(err.message || "Failed to reset password");
+    } finally {
+      setResettingPassword(false);
     }
   };
 
@@ -600,9 +604,12 @@ export default function AdminUsersPage() {
                           <Button
                             size="sm"
                             onClick={handleResetPassword}
-                            disabled={newPassword.length < 6}
+                            disabled={newPassword.length < 6 || resettingPassword}
                             className="h-8 text-xs"
                           >
+                            {resettingPassword ? (
+                              <Loader2 className="size-3.5 animate-spin mr-1" />
+                            ) : null}
                             Reset
                           </Button>
                         </div>

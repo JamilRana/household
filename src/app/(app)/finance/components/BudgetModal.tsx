@@ -1,11 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { BudgetPeriod } from "@prisma/client";
 import { createBudget } from "@/lib/actions/finance";
+import { getCurrencySymbol } from "@/lib/format";
 import {
   Dialog,
   DialogContent,
@@ -45,6 +46,10 @@ const formSchema = z.object({
 export function BudgetModal({ categories }: { categories: any[] }) {
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
+
+  const categoryMap = useMemo(() => {
+    return Object.fromEntries(categories.map((c) => [c.id, c.name]));
+  }, [categories]);
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
@@ -108,15 +113,29 @@ export function BudgetModal({ categories }: { categories: any[] }) {
               render={({ field }) => (
                 <FormItem className="space-y-1.5">
                   <FormLabel className="text-xs font-medium text-foreground">Category</FormLabel>
-                  <Select onValueChange={field.onChange} value={field.value}>
+                  <Select items={categoryMap} onValueChange={field.onChange} value={field.value}>
                     <FormControl>
                       <SelectTrigger className="h-9">
-                        <SelectValue placeholder="Select category" />
+                        <SelectValue placeholder="Select category">
+                          {(val) => {
+                            const cat = categories.find((c) => c.id === val);
+                            if (!cat) return null;
+                            return (
+                              <div className="flex items-center gap-2">
+                                <div
+                                  className="size-2 rounded-full shrink-0"
+                                  style={{ backgroundColor: cat.color }}
+                                />
+                                <span className="truncate">{cat.name}</span>
+                              </div>
+                            );
+                          }}
+                        </SelectValue>
                       </SelectTrigger>
                     </FormControl>
                     <SelectContent>
                       {categories.map((cat) => (
-                        <SelectItem key={cat.id} value={cat.id}>
+                        <SelectItem key={cat.id} value={cat.id} label={cat.name}>
                           <div className="flex items-center gap-2">
                             <div
                               className="size-2 rounded-full shrink-0"
@@ -139,7 +158,9 @@ export function BudgetModal({ categories }: { categories: any[] }) {
                 name="amount"
                 render={({ field }) => (
                   <FormItem className="space-y-1.5">
-                    <FormLabel className="text-xs font-medium text-foreground">Budget Amount</FormLabel>
+                    <FormLabel className="text-xs font-medium text-foreground">
+                      Budget Amount ({getCurrencySymbol()})
+                    </FormLabel>
                     <FormControl>
                       <Input
                         type="number"
@@ -160,10 +181,24 @@ export function BudgetModal({ categories }: { categories: any[] }) {
                 render={({ field }) => (
                   <FormItem className="space-y-1.5">
                     <FormLabel className="text-xs font-medium text-foreground">Period</FormLabel>
-                    <Select onValueChange={field.onChange} value={field.value}>
+                    <Select
+                      items={{ WEEKLY: "Weekly", MONTHLY: "Monthly", YEARLY: "Yearly" }}
+                      onValueChange={field.onChange}
+                      value={field.value}
+                    >
                       <FormControl>
                         <SelectTrigger className="h-9">
-                          <SelectValue placeholder="Select period" />
+                          <SelectValue placeholder="Select period">
+                            {(val) =>
+                              val === "WEEKLY"
+                                ? "Weekly"
+                                : val === "MONTHLY"
+                                ? "Monthly"
+                                : val === "YEARLY"
+                                ? "Yearly"
+                                : val
+                            }
+                          </SelectValue>
                         </SelectTrigger>
                       </FormControl>
                       <SelectContent>

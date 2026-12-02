@@ -100,8 +100,8 @@ export default async function GroceryListPage({ params }: { params: Promise<{ id
   return (
     <div className="w-full space-y-6">
       {/* Galley Page Header */}
-      <div className="page-head-galley">
-        <div className="space-y-1.5">
+      <div className="page-head-galley pb-2 border-b border-rule">
+        <div className="space-y-1.5 min-w-0">
           <div className="flex items-center gap-2.5 flex-wrap">
             <Link
               href="/groceries"
@@ -122,10 +122,12 @@ export default async function GroceryListPage({ params }: { params: Promise<{ id
               {list.groupId ? "Group List" : "Personal List"}
             </span>
 
-            <h1>{list.name}</h1>
+            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-foreground truncate">
+              {list.name}
+            </h1>
           </div>
 
-          <p>
+          <p className="text-xs text-muted-foreground">
             {list.description || (list.defaultStore ? `Default store: ${list.defaultStore}` : "Organized shopping list")}
           </p>
         </div>

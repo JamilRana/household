@@ -7,6 +7,7 @@ import { prisma } from "@/lib/db";
 import { NO_GROUP } from "@/lib/scope";
 import { getActiveGroupId } from "@/lib/actions/user";
 import { formatMoney } from "@/lib/format";
+import { cn } from "@/lib/utils";
 import { TodayHeader } from "@/components/dashboard/today-header";
 import { TodayTaskRow } from "@/components/dashboard/today-task-row";
 
@@ -282,15 +283,37 @@ export default async function TodayPage() {
         </div>
 
         <div className="grid gap-6 md:grid-cols-12 items-center">
-          <div className="md:col-span-5 space-y-1.5">
-            <p className="text-3xl font-extrabold tabular-nums tracking-tight text-foreground">
-              {formatMoney(spent)}
-            </p>
+          <div className="md:col-span-5 space-y-2">
+            <div>
+              <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
+                Total Month Outflow
+              </span>
+              <p className="text-3xl font-extrabold tabular-nums tracking-tight text-foreground">
+                {formatMoney(spent)}
+              </p>
+            </div>
             <p className="text-xs text-muted-foreground">{spendNote}.</p>
+            <div className="flex items-center gap-2 pt-1 text-[11px] text-muted-foreground">
+              <span className="px-2 py-0.5 rounded-md bg-secondary font-medium">
+                Avg: {formatMoney(now.getDate() > 0 ? spent / now.getDate() : 0, undefined, { cents: false })}/day
+              </span>
+              {spentBefore > 0 && (
+                <span
+                  className={cn(
+                    "px-2 py-0.5 rounded-md font-semibold",
+                    diff <= 0
+                      ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+                      : "bg-rose-500/10 text-rose-600"
+                  )}
+                >
+                  {diff <= 0 ? "Under control" : "Higher pace"}
+                </span>
+              )}
+            </div>
           </div>
 
           <div className="md:col-span-7">
-            {recent.length > 0 && (
+            {recent.length > 0 ? (
               <ul className="rounded-2xl border border-rule bg-card/60 divide-y divide-rule text-xs overflow-hidden">
                 {recent.map((t) => (
                   <li key={t.id} className="flex items-center justify-between gap-3 px-4 py-2.5">
@@ -310,6 +333,10 @@ export default async function TodayPage() {
                   </li>
                 ))}
               </ul>
+            ) : (
+              <div className="rounded-2xl border border-rule/60 bg-muted/20 p-6 text-center text-xs text-muted-foreground">
+                No recent transactions recorded.
+              </div>
             )}
           </div>
         </div>

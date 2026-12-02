@@ -262,9 +262,23 @@ export function CategorySettings({ initialCategories }: { initialCategories: Cat
               />
             </div>
             <div>
-              <Select value={type} onValueChange={(v) => setType(v as TransactionType)}>
+              <Select
+                items={{ EXPENSE: "Expense", INCOME: "Income", TRANSFER: "Transfer" }}
+                value={type}
+                onValueChange={(v) => setType(v as TransactionType)}
+              >
                 <SelectTrigger className="h-9 text-xs">
-                  <SelectValue />
+                  <SelectValue placeholder="Select type">
+                    {(val) =>
+                      val === "EXPENSE"
+                        ? "Expense"
+                        : val === "INCOME"
+                        ? "Income"
+                        : val === "TRANSFER"
+                        ? "Transfer"
+                        : val
+                    }
+                  </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value={TransactionType.EXPENSE}>Expense</SelectItem>

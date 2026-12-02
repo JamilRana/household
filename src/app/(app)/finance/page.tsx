@@ -1,5 +1,7 @@
 import { formatMoney } from "@/lib/format";
 import { getTransactions, getCategories, getBudgets, getFinanceStats, getMonthlyBreakdown } from "@/lib/actions/finance";
+import { getDebts } from "@/lib/actions/debts";
+import { getBills } from "@/lib/actions/bills";
 import { Wallet, TrendingUp, TrendingDown, Banknote } from "lucide-react";
 import { TransactionModal } from "./components/TransactionModal";
 import { BudgetModal } from "./components/BudgetModal";
@@ -7,6 +9,10 @@ import { FinanceChart } from "./components/FinanceChart";
 import { CategoryModal } from "./components/CategoryModal";
 import { TransactionList } from "./components/TransactionList";
 import { MonthlyBreakdown } from "./components/MonthlyBreakdown";
+import { DebtLoanManager } from "./components/DebtLoanManager";
+import { DebtModal } from "./components/DebtModal";
+import { BillManager } from "./components/BillManager";
+import { BillModal } from "./components/BillModal";
 
 export const metadata = { title: "Finance" };
 
@@ -16,6 +22,8 @@ export default async function FinancePage() {
   const categories = await getCategories();
   const stats = await getFinanceStats();
   const breakdown = await getMonthlyBreakdown();
+  const debts = await getDebts();
+  const bills = await getBills();
 
   if (!stats) return null;
 
@@ -29,15 +37,17 @@ export default async function FinancePage() {
           <div className="flex items-center gap-2.5">
             <h1>Finance</h1>
             <span className="text-xs px-2.5 py-0.5 rounded-full bg-primary/10 text-primary font-semibold border border-primary/20">
-              Ledger & Budgets
+              Ledger, Budgets & Loans
             </span>
           </div>
           <p>
-            Income, expenses, and cash flow balance for this monthly cycle.
+            Income, expenses, debt obligations, and cash flow balance for this cycle.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
+          <BillModal categories={categories} />
+          <DebtModal />
           <CategoryModal categories={categories} />
           <BudgetModal categories={categories} />
           <TransactionModal categories={categories} />
@@ -75,16 +85,25 @@ export default async function FinancePage() {
         </div>
       </div>
 
+      {/* Due & Bill Management Section in Galley Card */}
+      <div className="galley-card space-y-4">
+        <BillManager initialBills={bills} categories={categories} />
+      </div>
+
+      {/* Loans, Borrow & Debts Section in Galley Card */}
+      <div className="galley-card space-y-4">
+        <DebtLoanManager initialDebts={debts} />
+      </div>
+
       {/* Charts & Breakdown Grid in Galley Cards */}
       <div className="grid gap-6 lg:grid-cols-3">
-        <div className="lg:col-span-2 galley-card space-y-3">
-          <div className="flex items-center justify-between border-b border-rule pb-3">
-            <div>
-              <h2 className="text-base font-bold text-foreground">Cash Flow Overview</h2>
-              <p className="text-xs text-muted-foreground">Category Distribution</p>
-            </div>
-          </div>
-          <FinanceChart data={breakdown} />
+        <div className="lg:col-span-2 galley-card">
+          <FinanceChart
+            breakdown={breakdown}
+            transactions={transactions}
+            budgets={budgets}
+            stats={stats}
+          />
         </div>
 
         <div className="galley-card space-y-3">

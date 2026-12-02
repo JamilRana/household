@@ -1,7 +1,6 @@
 "use client";
 
-import { Plus, ShoppingCart, Store, ChevronRight } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { ShoppingCart, Store } from "lucide-react";
 import { cn } from "@/lib/utils";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -16,46 +15,63 @@ export function GrocerySidebar({ lists, isMobile }: GrocerySidebarProps) {
   const pathname = usePathname();
 
   return (
-    <div className={cn(
-      "flex flex-col p-4 space-y-4",
-      isMobile 
-        ? "w-full h-full bg-background" 
-        : "w-64 border-r bg-emerald-50/50 dark:bg-slate-900/50 h-[calc(100vh-64px)] shrink-0"
-    )}>
-      <div className="flex items-center justify-between px-2">
-        <h2 className="font-semibold text-sm text-muted-foreground">My Lists</h2>
+    <div
+      className={cn(
+        "w-64 border-r border-border bg-card/50 flex flex-col p-4 space-y-6 shrink-0 transition-all text-sm",
+        isMobile ? "h-full" : "h-[calc(100vh-56px)] sticky top-14"
+      )}
+    >
+      <div className="flex items-center justify-between px-1 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+        <span>My Lists</span>
         <AddGroceryListModal />
       </div>
 
       <nav className="space-y-1">
-        <Link href="/groceries">
-          <div className={cn(
-            "flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors",
-            pathname === "/groceries" ? "bg-white dark:bg-slate-800 shadow-sm text-emerald-600" : "hover:bg-emerald-100/50 dark:hover:bg-slate-800"
-          )}>
-            <ShoppingCart className="h-4 w-4" />
-            All Items
-          </div>
+        <Link
+          href="/groceries"
+          className={cn(
+            "flex items-center gap-2.5 px-3 py-2 rounded-md font-medium transition-colors text-sm",
+            pathname === "/groceries"
+              ? "bg-primary text-primary-foreground font-semibold"
+              : "text-muted-foreground hover:text-foreground hover:bg-muted/60"
+          )}
+        >
+          <ShoppingCart className="size-4 shrink-0" />
+          <span>All Items</span>
         </Link>
 
-        {lists.map((list) => (
-          <Link key={list.id} href={`/groceries/${list.id}`}>
-            <div className={cn(
-              "flex items-center justify-between px-3 py-2 rounded-lg text-sm transition-colors",
-              pathname === `/groceries/${list.id}` ? "bg-white dark:bg-slate-800 shadow-sm text-emerald-600 font-medium" : "hover:bg-emerald-100/50 dark:hover:bg-slate-800"
-            )}>
-              <div className="flex items-center gap-3">
-                <Store className="h-4 w-4 text-muted-foreground" />
-                <span className="truncate max-w-[120px]">{list.name}</span>
+        {lists.map((list) => {
+          const isActive = pathname === `/groceries/${list.id}`;
+          return (
+            <Link
+              key={list.id}
+              href={`/groceries/${list.id}`}
+              className={cn(
+                "flex items-center justify-between px-3 py-2 rounded-md font-medium transition-colors text-sm",
+                isActive
+                  ? "bg-primary text-primary-foreground font-semibold"
+                  : "text-muted-foreground hover:text-foreground hover:bg-muted/60"
+              )}
+            >
+              <div className="flex items-center gap-2.5 min-w-0">
+                <Store className="size-4 shrink-0" />
+                <span className="truncate">{list.name}</span>
               </div>
               {list._count?.items > 0 && (
-                <span className="bg-emerald-100 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300 text-xs px-1.5 py-0.5 rounded-full font-bold">
+                <span
+                  className={cn(
+                    "text-xs px-1.5 py-0.5 rounded-full font-bold",
+                    isActive
+                      ? "bg-primary-foreground/20 text-primary-foreground"
+                      : "bg-muted text-muted-foreground"
+                  )}
+                >
                   {list._count.items}
                 </span>
               )}
-            </div>
-          </Link>
-        ))}
+            </Link>
+          );
+        })}
       </nav>
     </div>
   );

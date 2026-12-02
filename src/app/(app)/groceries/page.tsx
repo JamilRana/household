@@ -64,16 +64,16 @@ export default async function GroceriesPage() {
 
   return (
     <div className="w-full space-y-6">
-      {/* Galley Page Header */}
-      <div className="page-head-galley">
-        <div>
+      {/* Galley Page Header (Desktop) */}
+      <div className="hidden lg:flex items-end justify-between gap-4 pb-2 border-b border-rule">
+        <div className="space-y-1">
           <div className="flex items-center gap-2.5">
-            <h1>Groceries</h1>
+            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-foreground">Groceries</h1>
             <span className="text-xs px-2.5 py-0.5 rounded-full bg-primary/10 text-primary font-semibold border border-primary/20">
               Shopping Workspace
             </span>
           </div>
-          <p>
+          <p className="text-xs text-muted-foreground">
             {pendingCount === 0
               ? "All lists are clear. Nothing pending to purchase."
               : `${pendingCount} item${pendingCount > 1 ? "s" : ""} pending across your household lists.`}

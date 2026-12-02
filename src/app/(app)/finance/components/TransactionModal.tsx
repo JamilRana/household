@@ -1,11 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { TransactionType, PaymentMethod } from "@prisma/client";
 import { createTransaction } from "@/lib/actions/finance";
+import { DEFAULT_CURRENCY, getCurrencySymbol } from "@/lib/format";
 import {
   Dialog,
   DialogContent,
@@ -62,6 +63,9 @@ export function TransactionModal({ categories }: { categories: any[] }) {
 
   const selectedType = form.watch("type");
   const filteredCategories = categories.filter((c) => c.type === selectedType);
+  const categoryMap = useMemo(() => {
+    return Object.fromEntries(categories.map((c) => [c.id, c.name]));
+  }, [categories]);
 
   async function onSubmit(values: z.infer<typeof formSchema>) {
     setLoading(true);
@@ -70,7 +74,7 @@ export function TransactionModal({ categories }: { categories: any[] }) {
         ...values,
         amount: parseFloat(values.amount),
         date: new Date(values.date),
-        currency: "USD",
+        currency: DEFAULT_CURRENCY,
         isRecurring: false,
       });
       toast.success("Transaction recorded");
@@ -119,10 +123,24 @@ export function TransactionModal({ categories }: { categories: any[] }) {
               render={({ field }) => (
                 <FormItem className="space-y-1.5">
                   <FormLabel className="text-xs font-medium text-foreground">Type</FormLabel>
-                  <Select onValueChange={field.onChange} value={field.value}>
+                  <Select
+                    items={{ EXPENSE: "Expense", INCOME: "Income", TRANSFER: "Transfer" }}
+                    onValueChange={field.onChange}
+                    value={field.value}
+                  >
                     <FormControl>
                       <SelectTrigger className="h-9">
-                        <SelectValue placeholder="Select type" />
+                        <SelectValue placeholder="Select type">
+                          {(val) =>
+                            val === "EXPENSE"
+                              ? "Expense"
+                              : val === "INCOME"
+                              ? "Income"
+                              : val === "TRANSFER"
+                              ? "Transfer"
+                              : val
+                          }
+                        </SelectValue>
                       </SelectTrigger>
                     </FormControl>
                     <SelectContent>
@@ -142,7 +160,9 @@ export function TransactionModal({ categories }: { categories: any[] }) {
                 name="amount"
                 render={({ field }) => (
                   <FormItem className="space-y-1.5">
-                    <FormLabel className="text-xs font-medium text-foreground">Amount</FormLabel>
+                    <FormLabel className="text-xs font-medium text-foreground">
+                      Amount ({getCurrencySymbol()})
+                    </FormLabel>
                     <FormControl>
                       <Input
                         type="number"
@@ -163,16 +183,30 @@ export function TransactionModal({ categories }: { categories: any[] }) {
                 render={({ field }) => (
                   <FormItem className="space-y-1.5">
                     <FormLabel className="text-xs font-medium text-foreground">Category</FormLabel>
-                    <Select onValueChange={field.onChange} value={field.value}>
+                    <Select items={categoryMap} onValueChange={field.onChange} value={field.value}>
                       <FormControl>
                         <SelectTrigger className="h-9">
-                          <SelectValue placeholder="Select category" />
+                          <SelectValue placeholder="Select category">
+                            {(val) => {
+                              const cat = categories.find((c) => c.id === val);
+                              if (!cat) return null;
+                              return (
+                                <div className="flex items-center gap-2">
+                                  <div
+                                    className="size-2 rounded-full shrink-0"
+                                    style={{ backgroundColor: cat.color }}
+                                  />
+                                  <span className="truncate">{cat.name}</span>
+                                </div>
+                              );
+                            }}
+                          </SelectValue>
                         </SelectTrigger>
                       </FormControl>
                       <SelectContent>
                         {(filteredCategories.length > 0 ? filteredCategories : categories).map(
                           (cat) => (
-                            <SelectItem key={cat.id} value={cat.id}>
+                            <SelectItem key={cat.id} value={cat.id} label={cat.name}>
                               <div className="flex items-center gap-2">
                                 <div
                                   className="size-2 rounded-full shrink-0"
@@ -212,10 +246,37 @@ export function TransactionModal({ categories }: { categories: any[] }) {
                 render={({ field }) => (
                   <FormItem className="space-y-1.5">
                     <FormLabel className="text-xs font-medium text-foreground">Payment Method</FormLabel>
-                    <Select onValueChange={field.onChange} value={field.value}>
+                    <Select
+                      items={{
+                        CASH: "Cash",
+                        CREDIT_CARD: "Credit Card",
+                        DEBIT_CARD: "Debit Card",
+                        BANK_TRANSFER: "Bank Transfer",
+                        DIGITAL_WALLET: "Digital Wallet",
+                        OTHER: "Other",
+                      }}
+                      onValueChange={field.onChange}
+                      value={field.value}
+                    >
                       <FormControl>
                         <SelectTrigger className="h-9">
-                          <SelectValue placeholder="Select method" />
+                          <SelectValue placeholder="Select method">
+                            {(val) =>
+                              val === "CASH"
+                                ? "Cash"
+                                : val === "CREDIT_CARD"
+                                ? "Credit Card"
+                                : val === "DEBIT_CARD"
+                                ? "Debit Card"
+                                : val === "BANK_TRANSFER"
+                                ? "Bank Transfer"
+                                : val === "DIGITAL_WALLET"
+                                ? "Digital Wallet"
+                                : val === "OTHER"
+                                ? "Other"
+                                : val
+                            }
+                          </SelectValue>
                         </SelectTrigger>
                       </FormControl>
                       <SelectContent>

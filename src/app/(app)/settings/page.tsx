@@ -1,12 +1,11 @@
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { getUserProfile, getUserGroups, getUserInvitations } from "@/lib/actions/user";
-import { Settings, User, Shield, Package, ShoppingCart, Banknote, ListTodo, AlertTriangle } from "lucide-react";
+import { Settings, User, Shield, Package, ShoppingCart, Banknote, ListTodo } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { format } from "date-fns";
 import { ProfileForm } from "./components/ProfileForm";
 import { PasswordForm } from "./components/PasswordForm";
-import { DeleteAccountButton } from "./components/DeleteAccountButton";
 import { CategorySettings } from "./components/CategorySettings";
 import { getCategories } from "@/lib/actions/finance";
 
@@ -112,22 +111,6 @@ export default async function SettingsPage() {
       {/* Category Management */}
       <div className="galley-card">
         <CategorySettings initialCategories={categories} />
-      </div>
-
-      {/* Danger Zone */}
-      <div className="galley-card border-destructive/20 bg-destructive/5 space-y-3">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="space-y-1">
-            <h3 className="text-sm font-bold text-destructive flex items-center gap-1.5">
-              <AlertTriangle className="size-4" />
-              Delete Account
-            </h3>
-            <p className="text-xs text-muted-foreground">
-              Permanently close your account and remove associated personal data.
-            </p>
-          </div>
-          <DeleteAccountButton />
-        </div>
       </div>
     </div>
   );
