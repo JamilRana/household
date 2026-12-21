@@ -188,10 +188,81 @@ export async function createTransaction(values: z.infer<typeof CreateTransaction
   });
 
   revalidatePath("/finance");
+  revalidatePath("/dashboard");
   return {
     ...transaction,
     amount: Number(transaction?.amount ?? amount),
   };
+}
+
+const BatchTransactionItemSchema = z.object({
+  amount: z.number().positive().max(1_000_000_000),
+  categoryId: z.string().min(1),
+  description: z.string().max(300).optional(),
+});
+
+const CreateTransactionsBatchSchema = z.object({
+  type: z.nativeEnum(TransactionType),
+  currency: z.string().default(DEFAULT_CURRENCY),
+  date: z.date(),
+  paymentMethod: z.nativeEnum(PaymentMethod).default(PaymentMethod.CASH),
+  items: z.array(BatchTransactionItemSchema).min(1, "At least one item is required").max(50, "Maximum 50 items per batch"),
+});
+
+export async function createTransactionsBatch(
+  values: z.infer<typeof CreateTransactionsBatchSchema>
+) {
+  const session = await auth();
+  if (!session?.user?.id) throw new Error("Unauthorized");
+  const userId = session.user.id;
+
+  const parsed = CreateTransactionsBatchSchema.parse(values);
+  const uniqueCategoryIds = Array.from(new Set(parsed.items.map((item) => item.categoryId)));
+
+  const validCategories = await prisma.category.findMany({
+    where: {
+      id: { in: uniqueCategoryIds },
+      OR: [{ userId }, { isSystem: true }],
+    },
+    select: { id: true },
+  });
+  const validCategorySet = new Set(validCategories.map((c) => c.id));
+  if (uniqueCategoryIds.some((id) => !validCategorySet.has(id))) {
+    throw new Error("Category not found");
+  }
+
+  const groupId = await getActiveGroupId(userId);
+
+  const created = await prisma.$transaction(async (tx) => {
+    const results = [];
+    for (const item of parsed.items) {
+      const encryptedAmount = encrypt(item.amount.toFixed(2), userId);
+      const record = await tx.transaction.create({
+        data: {
+          type: parsed.type,
+          amount: item.amount,
+          encryptedAmount,
+          currency: parsed.currency,
+          categoryId: item.categoryId,
+          date: parsed.date,
+          description: item.description?.trim() || undefined,
+          paymentMethod: parsed.paymentMethod,
+          isRecurring: false,
+          userId,
+          groupId,
+        },
+      });
+      results.push({
+        ...record,
+        amount: Number(record?.amount ?? item.amount),
+      });
+    }
+    return results;
+  });
+
+  revalidatePath("/finance");
+  revalidatePath("/dashboard");
+  return { count: created.length, transactions: created };
 }
 
 export async function getTransactions(options: {
