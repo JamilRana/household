@@ -59,6 +59,10 @@ export function GroceryListWithFilters({ initialItems }: GroceryListWithFiltersP
   const itemsPerPage = 12;
 
   useEffect(() => {
+    setItems(initialItems);
+  }, [initialItems]);
+
+  useEffect(() => {
     setCurrentPage(1);
   }, [search, statusFilter, dateFilter, customDate, selectedCategory, items]);
 

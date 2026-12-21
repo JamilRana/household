@@ -28,16 +28,16 @@ export function Pagination({ currentPage, totalPages, onPageChange, className, s
   const visiblePages = getVisiblePages();
 
   return (
-    <div className={cn("flex flex-col sm:flex-row items-center justify-between gap-4 border-t border-slate-50 dark:border-slate-800/50 pt-5 w-full", className)}>
-      <span className={cn("text-xs text-slate-400 font-bold", sizeText)}>
-        Page <span className="font-extrabold text-slate-700 dark:text-slate-350">{currentPage}</span> of{" "}
-        <span className="font-extrabold text-slate-700 dark:text-slate-350">{totalPages}</span> pages
+    <div className={cn("flex flex-col sm:flex-row items-center justify-between gap-4 border-t border-border pt-5 w-full", className)}>
+      <span className={cn("text-xs text-muted-foreground font-semibold", sizeText)}>
+        Page <span className="font-bold text-foreground">{currentPage}</span> of{" "}
+        <span className="font-bold text-foreground">{totalPages}</span> pages
       </span>
       <div className="flex items-center gap-1.5 flex-wrap">
         <Button 
           variant="ghost" 
           size="icon" 
-          className="h-9 w-9 rounded-xl border border-slate-100 dark:border-slate-800/80 hover:bg-slate-50 dark:hover:bg-slate-850/50"
+          className="h-9 w-9 rounded-xl border border-border hover:bg-muted"
           disabled={currentPage === 1}
           onClick={() => onPageChange(1)}
           title="First Page"
@@ -47,7 +47,7 @@ export function Pagination({ currentPage, totalPages, onPageChange, className, s
         <Button 
           variant="ghost" 
           size="icon" 
-          className="h-9 w-9 rounded-xl border border-slate-100 dark:border-slate-800/80 hover:bg-slate-50 dark:hover:bg-slate-850/50"
+          className="h-9 w-9 rounded-xl border border-border hover:bg-muted"
           disabled={currentPage === 1}
           onClick={() => onPageChange(currentPage - 1)}
           title="Previous Page"
@@ -60,10 +60,10 @@ export function Pagination({ currentPage, totalPages, onPageChange, className, s
             key={page}
             variant={currentPage === page ? "default" : "ghost"}
             className={cn(
-              "h-9 w-9 rounded-xl text-xs font-black transition-all",
+              "h-9 w-9 rounded-xl text-xs font-bold transition-all",
               currentPage === page 
-                ? "bg-slate-900 hover:bg-slate-800 dark:bg-slate-100 dark:hover:bg-slate-200 dark:text-slate-900 text-white" 
-                : "border border-slate-100 dark:border-slate-800/80 hover:bg-slate-50 dark:hover:bg-slate-850/50"
+                ? "bg-primary hover:bg-primary/90 text-primary-foreground" 
+                : "border border-border hover:bg-muted"
             )}
             onClick={() => onPageChange(page)}
           >
@@ -74,7 +74,7 @@ export function Pagination({ currentPage, totalPages, onPageChange, className, s
         <Button 
           variant="ghost" 
           size="icon" 
-          className="h-9 w-9 rounded-xl border border-slate-100 dark:border-slate-800/80 hover:bg-slate-50 dark:hover:bg-slate-850/50"
+          className="h-9 w-9 rounded-xl border border-border hover:bg-muted"
           disabled={currentPage === totalPages}
           onClick={() => onPageChange(currentPage + 1)}
           title="Next Page"
@@ -84,7 +84,7 @@ export function Pagination({ currentPage, totalPages, onPageChange, className, s
         <Button 
           variant="ghost" 
           size="icon" 
-          className="h-9 w-9 rounded-xl border border-slate-100 dark:border-slate-800/80 hover:bg-slate-50 dark:hover:bg-slate-850/50"
+          className="h-9 w-9 rounded-xl border border-border hover:bg-muted"
           disabled={currentPage === totalPages}
           onClick={() => onPageChange(totalPages)}
           title="Last Page"

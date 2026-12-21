@@ -90,6 +90,16 @@ export default async function GroceriesPage() {
         </div>
       </div>
 
+      {/* Mobile Action Bar */}
+      <div className="flex lg:hidden flex-wrap items-center gap-2">
+        <AddGroceryItemModal lists={lists} categories={categories} />
+        <Link href="/groceries/shopping" className="btn-galley-secondary h-8 px-3 text-xs">
+          <ShoppingCart className="size-3.5 text-primary" />
+          <span>Shopping Mode</span>
+        </Link>
+        <CategoryManager initialCategories={categories} />
+      </div>
+
       {/* Galley Stat Strip */}
       <div className="stat-strip-galley">
         <div>

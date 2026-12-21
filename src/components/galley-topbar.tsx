@@ -290,7 +290,7 @@ export function GalleyTopbar({ isAdmin = false, user }: GalleyTopbarProps) {
             type="button"
             onClick={toggleTheme}
             aria-label="Toggle theme"
-            className="size-9 rounded-full flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-black/5 dark:hover:bg-white/10 transition-colors cursor-pointer"
+            className="relative size-9 rounded-full flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-black/5 dark:hover:bg-white/10 transition-colors cursor-pointer"
           >
             <Sun className="size-4 rotate-0 scale-100 transition-transform dark:-rotate-90 dark:scale-0" />
             <Moon className="absolute size-4 rotate-90 scale-0 transition-transform dark:rotate-0 dark:scale-100" />
@@ -425,7 +425,11 @@ export function GalleyTopbar({ isAdmin = false, user }: GalleyTopbarProps) {
 
       {/* Global Search Dialog (Galley palette) */}
       <Dialog open={searchOpen} onOpenChange={setSearchOpen}>
-        <DialogContent className="sm:max-w-xl p-0 rounded-2xl overflow-hidden border border-rule bg-card/95 backdrop-blur-xl shadow-2xl">
+        <DialogContent
+          showCloseButton={false}
+          className="sm:max-w-xl p-0 rounded-2xl overflow-hidden border border-rule bg-card/95 backdrop-blur-xl shadow-2xl"
+        >
+          <DialogTitle className="sr-only">Global Search</DialogTitle>
           <DialogHeader className="p-3.5 border-b border-rule flex flex-row items-center gap-2">
             <Search className="size-4 text-muted-foreground shrink-0" />
             <Input

@@ -61,7 +61,7 @@ function SheetContent({
       <DialogPrimitive.Popup
         data-slot="sheet-content"
         className={cn(
-          "fixed z-50 bg-white dark:bg-slate-900 shadow-lg transition-transform duration-300 outline-none",
+          "fixed z-50 bg-popover text-popover-foreground shadow-lg transition-transform duration-300 outline-none",
           side === "left" && "inset-y-0 left-0 w-72 data-open:animate-in data-open:slide-in-from-left data-closed:animate-out data-closed:slide-out-to-left",
           side === "right" && "inset-y-0 right-0 w-72 data-open:animate-in data-open:slide-in-from-right data-closed:animate-out data-closed:slide-out-to-right",
           side === "bottom" && "inset-x-0 bottom-0 max-h-[85vh] overflow-y-auto data-open:animate-in data-open:slide-in-from-bottom data-closed:animate-out data-closed:slide-out-to-bottom",
@@ -81,7 +81,7 @@ function SheetContent({
             />
           }
         >
-          <XIcon className="size-5 text-slate-400" />
+          <XIcon className="size-5 text-muted-foreground" />
           <span className="sr-only">Close</span>
         </DialogPrimitive.Close>
       </DialogPrimitive.Popup>

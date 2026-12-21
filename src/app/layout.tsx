@@ -52,9 +52,9 @@ export default async function RootLayout({
       <body className={`${inter.variable} font-sans antialiased`}>
         <NotificationProvider>
           <ConfirmProvider>
-            <main className="min-h-screen">
+            <div className="min-h-screen">
               {children}
-            </main>
+            </div>
             <Toaster position="bottom-center" richColors closeButton mobileOffset={{ bottom: 80 }} />
           </ConfirmProvider>
         </NotificationProvider>

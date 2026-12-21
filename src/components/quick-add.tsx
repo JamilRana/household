@@ -269,7 +269,7 @@ export function QuickAdd() {
         onClick={() => setOpen(true)}
         aria-label="Quick add"
         title="Quick add (c)"
-        className="fixed z-40 right-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] lg:bottom-6 lg:right-6 size-12 rounded-full bg-primary text-primary-foreground shadow-lg hover:bg-primary/90 flex items-center justify-center transition-all hover:scale-105"
+        className="fixed z-40 right-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] md:bottom-6 md:right-6 size-12 rounded-full bg-primary text-primary-foreground shadow-lg hover:bg-primary/90 flex items-center justify-center transition-all hover:scale-105 cursor-pointer"
       >
         <Plus className="size-5" />
       </button>
@@ -281,7 +281,7 @@ export function QuickAdd() {
               Quick Capture
             </DialogTitle>
             <DialogDescription className="text-xs text-muted-foreground">
-              Instantly record an expense, income, task, or inventory item.
+              Instantly record an expense, income, task, or grocery item.
             </DialogDescription>
           </DialogHeader>
 
@@ -289,7 +289,7 @@ export function QuickAdd() {
           <div
             role="tablist"
             aria-label="Item category"
-            className="grid grid-cols-5 gap-1 rounded-lg bg-muted/60 p-1 mt-1"
+            className="grid grid-cols-4 gap-1 rounded-lg bg-muted/60 p-1 mt-1"
           >
             {kinds.map((k) => {
               const Icon = k.icon;

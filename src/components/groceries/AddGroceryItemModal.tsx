@@ -292,7 +292,7 @@ export function AddGroceryItemModal({
 
       <DialogContent className="w-full sm:max-w-2xl p-5 sm:p-6 rounded-2xl border border-rule bg-card/95 backdrop-blur-xl shadow-2xl max-h-[90vh] flex flex-col">
         <DialogHeader className="space-y-1 pb-3 border-b border-rule shrink-0">
-          <div className="flex items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-3 pr-8">
             <div>
               <DialogTitle className="text-base sm:text-lg font-bold text-foreground">
                 Add Grocery Items
@@ -373,9 +373,9 @@ export function AddGroceryItemModal({
                 {rows.map((row, index) => (
                   <div
                     key={row.id}
-                    className="flex items-center gap-2 p-2 rounded-xl border border-rule bg-card/60 hover:bg-muted/30 transition-colors"
+                    className="flex flex-wrap sm:flex-nowrap items-center gap-2 p-2 rounded-xl border border-rule bg-card/60 hover:bg-muted/30 transition-colors"
                   >
-                    <div className="flex-1 min-w-[140px]">
+                    <div className="basis-full sm:basis-auto sm:flex-1 min-w-0">
                       <Input
                         placeholder={index === 0 ? "e.g. Sourdough Bread..." : `Item #${index + 1}...`}
                         value={row.name}
